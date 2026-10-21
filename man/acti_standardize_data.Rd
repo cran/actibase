@@ -22,11 +22,13 @@ acti_standardise_data(
 )
 }
 \arguments{
-\item{data}{A `data.frame` with a column for time in `POSIXct` (usually
-`time`), and `X`, `Y`, `Z`}
+\item{data}{A \code{data.frame} with an optional time column and three
+accelerometer axes. Axes can be named \code{X/Y/Z}, \code{x/y/z}, \code{acc_X/acc_Y/acc_Z},
+\code{acc_x/acc_y/acc_z}, or \code{acceleration_X/acceleration_Y/acceleration_Z}
+(with lowercase axis letters also accepted).}
 
-\item{subset_xyz}{should only the `time` (if available)
-and `XYZ` be subset?}
+\item{subset_xyz}{should only the \code{time} (if available)
+and \code{XYZ} be subset?}
 
 \item{colname_time}{column name of header for time}
 
@@ -35,11 +37,17 @@ and `XYZ` be subset?}
 \item{check_xyz}{Check if X/Y/Z is in the data}
 }
 \value{
-A `data.frame` with `X/Y/Z` and a time in
-`time` (if available).
+A \code{data.frame} with \code{X/Y/Z} and a time in
+\code{time} (if available).
 }
 \description{
 Standardize the Accelerometry Data
+}
+\details{
+When a complete canonical triplet and a complete prefixed triplet
+(\verb{acc_*} or \verb{acceleration_*}) are both present, the canonical columns are
+used and a single warning is issued. A data frame containing both \code{X} and
+\code{x} (or the analogous pair for Y or Z) is rejected as ambiguous.
 }
 \examples{
 

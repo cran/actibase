@@ -7,6 +7,8 @@ test_that("minute helpers convert hms, character, and POSIXt values", {
   expect_identical(acti_time_to_minute(time_ct), c(1L, 1440L))
   expect_identical(acti_time_to_minute(as.POSIXlt(time_ct)), c(1L, 1440L))
   expect_identical(acti_time_to_minute(hms::hms(NA)), NA_integer_)
+  expect_error(acti_hms_to_minute(hms::hms(-60)), "within a single day")
+  expect_error(acti_hms_to_minute(hms::hms(86400)), "within a single day")
 })
 
 test_that("minute positions round trip through hms", {
@@ -44,6 +46,15 @@ test_that("intervals split at local midnight", {
   expect_identical(format(got$end, "%F %T"), c("2020-01-02 00:00:00", "2020-01-02 00:30:00", NA))
   expect_error(acti_split_intervals_at_midnight(end, start), "end")
   expect_error(acti_split_intervals_at_midnight(as.Date("2020-01-01"), end), "equally sized")
+
+  empty <- acti_split_intervals_at_midnight(
+    as.POSIXct(character(), tz = "UTC"),
+    as.POSIXct(character(), tz = "UTC")
+  )
+  expect_s3_class(empty, "data.frame")
+  expect_identical(names(empty), c("interval", "start", "end"))
+  expect_equal(nrow(empty), 0L)
+  expect_s3_class(empty$start, "POSIXct")
 })
 
 test_that("activity day helpers support non-midnight boundaries", {
@@ -60,6 +71,46 @@ test_that("activity day helpers support non-midnight boundaries", {
   expect_identical(acti_day_index(time, "04:00", origin = time[2]), c(0L, 1L, 1L))
   expect_identical(acti_day_index(as.POSIXct(NA, origin = "1970-01-01", tz = "UTC")), NA_integer_)
   expect_error(acti_day_index(time, origin = 1), "origin")
+})
+
+test_that("activity days start at local midnight in summer time", {
+  time = as.POSIXct(c(
+    "2013-06-10 23:59:00", "2013-06-11 00:00:00",
+    "2013-06-11 00:59:00", "2013-06-11 01:00:00",
+    "2013-06-11 03:59:00", "2013-06-11 04:00:00"
+  ), tz = "Europe/London")
+
+  expect_identical(
+    acti_day_start(time[1:4]),
+    as.POSIXct(c("2013-06-10 00:00:00", rep("2013-06-11 00:00:00", 3)),
+      tz = "Europe/London")
+  )
+  expect_identical(acti_day_index(time[1:4]), c(1L, 2L, 2L, 2L))
+  expect_identical(acti_day_index(time[1:4], origin = as.Date("2013-06-10")),
+    c(1L, 2L, 2L, 2L))
+
+  expect_identical(acti_day_start(time[5:6], day_start = "04:00"),
+    as.POSIXct(c("2013-06-10 04:00:00", "2013-06-11 04:00:00"),
+      tz = "Europe/London"))
+  expect_identical(acti_day_index(time[5:6], day_start = "04:00"), c(1L, 2L))
+
+  dst_time = as.POSIXct(c("2013-03-31 03:59:00", "2013-03-31 04:00:00"),
+    tz = "Europe/London")
+  expect_identical(acti_day_start(dst_time, day_start = "04:00"),
+    as.POSIXct(c("2013-03-30 04:00:00", "2013-03-31 04:00:00"),
+      tz = "Europe/London"))
+  expect_identical(acti_day_index(dst_time, day_start = "04:00"), c(1L, 2L))
+
+  local({
+    original_tz = Sys.getenv("TZ", unset = NA_character_)
+    on.exit(if (is.na(original_tz)) Sys.unsetenv("TZ") else Sys.setenv(TZ = original_tz))
+    for (host_tz in c("UTC", "America/New_York", "Pacific/Auckland")) {
+      Sys.setenv(TZ = host_tz)
+      expect_identical(acti_day_start(time[2]),
+        as.POSIXct("2013-06-11 00:00:00", tz = "Europe/London"))
+      expect_identical(acti_day_index(time[1:4]), c(1L, 2L, 2L, 2L))
+    }
+  })
 })
 
 test_that("time helpers validate malformed inputs", {

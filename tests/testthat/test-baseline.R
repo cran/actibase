@@ -1,4 +1,6 @@
 test_that("basic helper utilities behave as expected", {
+  expect_identical(mark_condition(rep(TRUE, 3), min_length = 4),
+                   rep(FALSE, 3))
   expect_true(is.AccData(structure(list(), class = "AccData")))
   expect_false(is.AccData(list()))
 
@@ -17,9 +19,24 @@ test_that("basic helper utilities behave as expected", {
   )
   expect_error(strip_hour_shift("2019-01-01 12:00", max_index = 3))
 
-  expect_equal(tzoffset_to_tz("+04:00"), "Etc/GMT+4")
-  expect_equal(tzoffset_to_tz("-04:00"), "Etc/GMT-4")
-  expect_error(tzoffset_to_tz("+04:30"))
+})
+
+test_that("tzoffset_to_tz handles supported offsets", {
+  expect_equal(tzoffset_to_tz("+00:00"), "Etc/GMT0")
+  # Etc/GMT zones use the inverted sign convention
+  expect_equal(tzoffset_to_tz("-05:00"), "Etc/GMT+5")
+  expect_equal(tzoffset_to_tz("+01:00"), "Etc/GMT-1")
+  expect_equal(tzoffset_to_tz("+04:00"), "Etc/GMT-4")
+  expect_equal(tzoffset_to_tz("-04:00:00"), "Etc/GMT+4")
+  expect_equal(tzoffset_to_tz("+13:00"), "Etc/GMT-13")
+  expect_error(tzoffset_to_tz("+05:30"), "whole hours")
+  expect_error(tzoffset_to_tz("EST"), "must look like")
+  # the zone is the correct number of hours from UTC
+  x = as.POSIXct("2020-01-01 12:00:00", tz = "UTC")
+  expect_equal(format(x, tz = tzoffset_to_tz("-05:00")), "2020-01-01 07:00:00")
+  expect_equal(
+    tzoffset_to_seconds(c("+05:30", "-04:00:00", "+00:00")),
+    c(19800, -14400, 0))
 })
 
 
@@ -97,6 +114,52 @@ test_that("standardizing data renames axes and time", {
   )
 })
 
+test_that("standardization recognizes accelerometer axis aliases", {
+  expected <- data.frame(X = 1:2, Y = 3:4, Z = 5:6)
+  alias_sets <- list(
+    c("x", "y", "z"),
+    c("acc_X", "acc_Y", "acc_Z"),
+    c("acc_x", "acc_y", "acc_z"),
+    c("acceleration_X", "acceleration_Y", "acceleration_Z"),
+    c("acceleration_x", "acceleration_y", "acceleration_z"),
+    c("acc_X", "acceleration_y", "z")
+  )
+  for (axis_names in alias_sets) {
+    raw <- setNames(expected, axis_names)
+    expect_equal(acti_standardize_data(raw), expected)
+  }
+
+  expect_error(
+    acti_standardize_data(data.frame(X = 1, x = 2, Y = 3, Z = 4)),
+    "both `X` and `x`"
+  )
+  expect_error(
+    acti_standardize_data(data.frame(X = 1, Y = 2, y = 3, Z = 4)),
+    "both `Y` and `y`"
+  )
+
+  canonical <- data.frame(X = 1, Y = 2, Z = 3)
+  with_both_prefixes <- cbind(
+    canonical,
+    data.frame(acc_x = 10, acc_y = 20, acc_z = 30,
+               acceleration_X = 100, acceleration_Y = 200,
+               acceleration_Z = 300)
+  )
+  warning_count <- 0L
+  chosen <- withCallingHandlers(
+    acti_standardize_data(with_both_prefixes),
+    warning = function(w) {
+      warning_count <<- warning_count + 1L
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_equal(warning_count, 1L)
+  expect_equal(chosen, canonical)
+
+  incomplete_prefix <- cbind(canonical, data.frame(acceleration_X = 100))
+  expect_no_warning(acti_standardize_data(incomplete_prefix))
+})
+
 test_that("sorting and zero filling preserve order and transformations", {
   unsorted <- data.frame(
     time = as.POSIXct(
@@ -126,6 +189,35 @@ test_that("sorting and zero filling preserve order and transformations", {
   expect_identical(acti_fill_zeroes(unsorted), filled)
 })
 
+test_that("acti_fill_zeros method = 'actilife' keeps runs shorter than a second", {
+  # 4 Hz: one isolated recorded zero, then a 1-second (4-row) idle-sleep gap
+  data <- data.frame(
+    time = as.POSIXct("2020-01-01 00:00:00", tz = "UTC") + (0:9) / 4,
+    X = c(1, 0, 2, 3, 0, 0, 0, 0, 4, 5),
+    Y = c(1, 0, 2, 3, 0, 0, 0, 0, 4, 5),
+    Z = c(1, 0, 2, 3, 0, 0, 0, 0, 4, 5)
+  )
+  filled <- acti_fill_zeros(data, method = "actilife", sample_rate = 4)
+  expect_equal(filled$X, c(1, 0, 2, 3, 3, 3, 3, 3, 4, 5))
+  expect_equal(filled$Z, filled$X)
+  expect_equal(
+    attr(filled, "transformations"),
+    "acti_fill_zeros:filled_zeros_actilife"
+  )
+
+  # default still fills every all-zero row
+  expect_equal(acti_fill_zeros(data)$X, c(1, 1, 2, 3, 3, 3, 3, 3, 4, 5))
+
+  # sample rate from the data attribute
+  attr(data, "sample_rate") <- 4
+  expect_equal(acti_fill_zeros(data, method = "actilife")$X, filled$X)
+  # a short gap at a higher rate is kept
+  expect_equal(
+    acti_fill_zeros(data, method = "actilife", sample_rate = 30)$X,
+    data$X
+  )
+})
+
 test_that("leading-zero removal drops only the initial all-zero rows", {
   data <- data.frame(
     time = as.POSIXct(
@@ -149,6 +241,13 @@ test_that("leading-zero removal drops only the initial all-zero rows", {
   trimmed <- acti_remove_leading_zeros(data)
   expect_identical(trimmed, expected)
   expect_identical(acti_remove_leading_zeroes(data), trimmed)
+
+  all_zero <- data
+  all_zero$X <- all_zero$Y <- all_zero$Z <- 0
+  trimmed_all_zero <- acti_remove_leading_zeros(all_zero)
+  expect_equal(nrow(trimmed_all_zero), 0L)
+  expect_s3_class(trimmed_all_zero, "data.frame")
+  expect_true(all(c("X", "Y", "Z", "all_zero") %in% names(trimmed_all_zero)))
 })
 
 test_that("separate time and day inclusion helpers return expected summaries", {
@@ -222,8 +321,7 @@ test_that("separate time and day inclusion helpers return expected summaries", {
     "Columns wear are not present"
   )
 
-  expect_error(
-    create_day_inclusion(
+  repeated_minute <- create_day_inclusion(
       data.frame(
         time = as.POSIXct(
           c("2020-01-01 00:00:00", "2020-01-01 00:00:00"),
@@ -231,9 +329,26 @@ test_that("separate time and day inclusion helpers return expected summaries", {
         ),
         wear = c(TRUE, FALSE)
       )
-    ),
-    "duplicate rows"
   )
+  expect_equal(repeated_minute$n_minutes_wear, 1L)
+  subminute <- create_day_inclusion(
+    data.frame(
+      time = as.POSIXct(c("2020-01-01 00:00:10", "2020-01-01 00:00:50"), tz = "UTC"),
+      wear = c(FALSE, TRUE)
+    )
+  )
+  expect_equal(subminute$n_minutes_observed, 1L)
+  expect_equal(subminute$n_minutes_wear, 1L)
+
+  missing_wear <- create_day_inclusion(
+    data.frame(time = as.POSIXct(c("2020-01-01 00:00:00", "2020-01-01 00:01:00"),
+                                 tz = "UTC"), wear = c(NA, FALSE)),
+    min_required = 1L
+  )
+  expect_equal(missing_wear$n_minutes_observed, 2L)
+  expect_equal(missing_wear$n_minutes_wear, 0L)
+  expect_equal(missing_wear$prop_minutes_wear_from_observed, 0)
+  expect_equal(attr(added, "min_required"), 2L)
 })
 
 test_that("tidy axes reshapes data and carries transformations", {
@@ -294,9 +409,41 @@ test_that("resampling works for data frames and tibbles", {
     ),
     "Timezone in data times do not match timezone in time vector"
   )
+
+  unsorted <- base[c(3, 1, 2), ]
+  expect_equal(acti_resample(unsorted, sample_rate = 2)$X, res_df$X)
+
+  duplicated <- base[c(1, 2, 2, 3), ]
+  duplicated$X[3] <- 3
+  duplicate_result <- acti_resample(duplicated, sample_rate = 1)
+  expect_equal(duplicate_result$X, c(0, 2, 2))
+
+  missing <- base
+  missing$time[2] <- as.POSIXct(NA, tz = "UTC")
+  expect_error(acti_resample(missing, sample_rate = 1),
+               "drop those rows before resampling")
+  expect_error(
+    acti_resample_to_time(missing, times = times),
+    "drop those rows before resampling"
+  )
+
+  one <- base[1, ]
+  expect_equal(nrow(acti_resample(one, sample_rate = 10)), 1L)
+  expect_error(acti_resample(base, sample_rate = 0), "positive whole number")
+
+  outside <- acti_resample_to_time(
+    base,
+    times = as.POSIXct(c("2019-12-31 23:59:59", "2020-01-01 00:00:01",
+                         "2020-01-01 00:00:03"), tz = "UTC"),
+    method = "natural"
+  )
+  expect_true(all(is.na(outside$X[c(1, 3)])))
+  expect_equal(outside$X[2], 1)
+  expect_error(acti_resample_to_time(base, times = as.Date("2020-01-01")),
+               "POSIXt")
 })
 
-test_that("tidy axes and duplicate checks can fail cleanly", {
+test_that("tidy axes dependency failures are clear", {
   expect_error(
     with_mocked_bindings(
       acti_tidy_axes(acti_raw_data),
@@ -304,30 +451,5 @@ test_that("tidy axes and duplicate checks can fail cleanly", {
       .package = "base"
     ),
     "tidyr required for tidy_axes"
-  )
-
-  call_count <- 0L
-  expect_error(
-    with_mocked_bindings(
-      create_day_inclusion(
-        data.frame(
-          time = as.POSIXct(
-            c("2020-01-01 00:00:00", "2020-01-01 00:01:00"),
-            tz = "UTC"
-          ),
-          wear = c(TRUE, FALSE)
-        )
-      ),
-      get_dupes = function(...) {
-        call_count <<- call_count + 1L
-        if (call_count == 1L) {
-          data.frame()
-        } else {
-          data.frame(date = as.Date("2020-01-01"), hourtime = hms::as_hms("00:00:00"))
-        }
-      },
-      .package = "janitor"
-    ),
-    "duplicate rows of date and minute"
   )
 })
