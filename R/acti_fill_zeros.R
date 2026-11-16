@@ -1,6 +1,8 @@
 sort_time_df = function(data, prefix = NULL) {
+  is_unsorted = FALSE
   if ("time" %in% names(data)) {
-    if (is.unsorted(data$time)) {
+    is_unsorted = is.unsorted(data$time)
+    if (is_unsorted) {
       ord = order(data$time)
       if (!all(ord == 1:nrow(data))) {
         data = set_transformations(data, "sorted_by_time", prefix = prefix, add = TRUE)
@@ -9,6 +11,7 @@ sort_time_df = function(data, prefix = NULL) {
       }
     }
   }
+  attr(data, "unsorted_time") = is_unsorted
   data
 }
 
@@ -34,7 +37,9 @@ sort_time_df = function(data, prefix = NULL) {
 #' @examples
 #' acti_fill_zeros(acti_raw_data)
 #' acti_fill_zeroes(acti_raw_data)
-#' acti_fill_zeros(acti_raw_data, method = "actilife")
+#' \donttest{
+#'    acti_fill_zeros(acti_raw_data, method = "actilife")
+#' }
 acti_fill_zeros = function(data, method = c("all", "actilife"),
                            sample_rate = NULL) {
   method = match.arg(method)
