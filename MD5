@@ -1,8 +1,10 @@
-987184f95c03302a95f896516a74efdb *DESCRIPTION
+c86b7327c4ee5d940e2e80bd70844595 *DESCRIPTION
 5d91f708d53a71ccc4ba21454f349eda *NAMESPACE
-214202f70639b8c1ad6c4f7d6d48f52d *NEWS.md
+b062ada3a4f792675c9896e9118b0943 *NEWS.md
 429245b3b0017c3924f6f36345b541b3 *R/aaa_utils.R
+23cf6205ae94a0d27c6b31a4d86e275a *R/acti_count_data.R
 cfda81610f9dd0989f0e1de0877f61de *R/acti_fill_zeros.R
+dd2e443e18281ebb8dee5946ac003416 *R/acti_minute_data.R
 a0d5c131f0d1a68f089f8cd515443930 *R/acti_raw_data.R
 325bc07de6f9842f3f1a241ca03f58d5 *R/acti_resample.R
 e147184dade7bcb5bb90f599108a3534 *R/acti_separate_times.R
@@ -20,6 +22,8 @@ ee5e88edd34e7afabeac0cf63ace31f7 *R/utils-pipe.R
 1688aba60f0fe07defda8841c31b8462 *R/xyz.R
 1dd91d9c6ef3da53365895f7c45ddfc6 *README.md
 ac7f64a4f387735ccddac2f767b316e1 *build/vignette.rds
+85aec6c6bc8884c00b7818b9c6f571af *data/acti_count_data.rda
+35c6a60a6947d14a392f674cb347f4bb *data/acti_minute_data.rda
 aa96069b4547ec3a53d636a7eba4c16d *data/acti_raw_data.rda
 386310d4521a86705c397bef266aa050 *data/txyz.rda
 8c30c59a491c85f4a258f100d53caece *data/xyz.rda
@@ -27,6 +31,7 @@ aa96069b4547ec3a53d636a7eba4c16d *data/acti_raw_data.rda
 9631d071f89cdbc8b37b7c7ba811303b *inst/doc/nhanes-pam-flags.R
 aa7eba6e13f728438fd3210c59bd9e22 *inst/doc/nhanes-pam-flags.Rmd
 46237b9855fa7f40b0298f8d686a451d *inst/doc/nhanes-pam-flags.html
+ff76ec7e6e3b6296970ea95a1af75e5c *man/acti_count_data.Rd
 43fabc3f11233c77664b3a6c933c6599 *man/acti_day_index.Rd
 7a0f1b208f7b3cf83695e244cad9e7c7 *man/acti_day_start.Rd
 b7e696f8ebb71eb6c767f52cb4f986ad *man/acti_fill_zeros.Rd
@@ -38,6 +43,7 @@ cfefb66bd73faec03d104274fd96edb4 *man/acti_flag_adjacent_invalid_periods.Rd
 3e0304f4dd6a96f1a2b04992bf389352 *man/acti_flag_repeated_samples.Rd
 d965163bc4e0d028bae3c93be36eb42a *man/acti_flag_spike.Rd
 b33fdc5106a24a82b07de98e9699b826 *man/acti_hms_to_minute.Rd
+39235eeb3021e67173ac995f3a93ff3d *man/acti_minute_data.Rd
 364261803e534e3e3ea297f92a2ef441 *man/acti_minute_to_hms.Rd
 5a9f449d4ecbb1660f9aeb7c5225cf8c *man/acti_raw_data.Rd
 971f3ab9f2fad4d152267b70e4bbbf1f *man/acti_repeat_time_of_day.Rd
@@ -45,7 +51,7 @@ b33fdc5106a24a82b07de98e9699b826 *man/acti_hms_to_minute.Rd
 d577f4616c635750e4a629a8a6b84167 *man/acti_separate_time.Rd
 c5d8734063e21221ef59e043574fd027 *man/acti_split_intervals_at_midnight.Rd
 3ff7b64860bff71baa352816088fa574 *man/acti_standardize_data.Rd
-4bb65ce1523e5d962ca0594dd71ebc5d *man/acti_standardize_epoch.Rd
+431397d0e9d81ad51c22655163a097ce *man/acti_standardize_epoch.Rd
 f76847892b0a85db0a1bf5629fffb743 *man/acti_tidy_axes.Rd
 33a11e55b110f2bb5e40796114bedaa6 *man/acti_time_of_day.Rd
 f4f8ede06a159136d2a55e334d6ec81a *man/acti_time_to_minute.Rd
@@ -61,6 +67,7 @@ b9760bfe4dc0695d8006497ebd350fd3 *man/strip_hour_shift.Rd
 b64cd25e77cf14c939bd96b88ae02553 *man/xyz.Rd
 27ea6df3935872c9277b5e6f88487ad9 *tests/testthat.R
 7e1a99c045782fb732c6ad043e3f468a *tests/testthat/test-baseline.R
+1f291085ca96cfb7ed4ffe95beca3320 *tests/testthat/test-example-data.R
 000bee60f78ca49d9c74a9c82f5ef838 *tests/testthat/test-flag-helpers.R
 d0b03c34cfb3c6662c413e0b9b693e77 *tests/testthat/test-new-helpers.R
 52e6fb759b1d33291b81faeb394d90fc *tests/testthat/test-standardize-epoch.R
